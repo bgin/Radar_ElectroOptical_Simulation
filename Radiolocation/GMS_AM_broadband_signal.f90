@@ -1276,9 +1276,10 @@ module mod_AM_broadband_signal
 #endif
      end subroutine show_AM_broadband_signal_state
 
+
      ! Start of computational subroutines
      ! Signal derived type is completely decomposed
-     subroutine modulate_AM_broadband_signal(envelope_type,               &
+     subroutine modulate_AM_broadband_signal_v1(envelope_type,               &
                                              baude_rate,                  &
                                              Ns,                          &
                                              Ne,                          &
@@ -1312,7 +1313,7 @@ module mod_AM_broadband_signal
 #endif 
            
 #if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
-          character(*), parameter :: sub_name = "modulate_AM_broadband_signal"
+          character(*), parameter :: sub_name = "modulate_AM_broadband_signal_v1"
 #endif 
           character(len=*),                         intent(in), value :: envelope_type 
           integer(kind=i4),                         intent(in), value :: baude_rate 
@@ -1399,16 +1400,7 @@ module mod_AM_broadband_signal
                   end if 
                   !print*, "random-phase=", r_phase 
 !dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
 !dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                   do i__ = Ts,Te 
                      r_t          = real(i__,kind=sp)
                      fs_i         = r_t*Tp_i 
@@ -1455,16 +1447,7 @@ module mod_AM_broadband_signal
                      end if 
                      print*,"random_phase=", r_phase 
 !dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
 !dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                    do i__ = Ts,Te 
                       r_t          = real(i__,kind=sp)
                       fs_i         = r_t*Tp_i 
@@ -1507,16 +1490,7 @@ module mod_AM_broadband_signal
                      end if 
                      print*,"random_phase=", r_phase 
 !dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
 !dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                    do i__ = Ts,Te 
                       r_t          = real(i__,kind=sp)
                       fs_i         = r_t*Tp_i
@@ -1553,12 +1527,242 @@ module mod_AM_broadband_signal
           print*, "[EXECUTION-TRACE: END]"
           print*, "TSC-End:", rdtsc_wrap()
 #endif              
-     end subroutine modulate_AM_broadband_signal
+     end subroutine modulate_AM_broadband_signal_v1 
+
+
+          ! Start of computational subroutines
+     ! Signal derived type is completely decomposed
+     subroutine modulate_AM_broadband_signal_v2(envelope_type,               &
+                                             baude_rate,                  &
+                                             Ns,                          &
+                                             Ne,                          &
+                                             Ts,                          &
+                                             Te,                          &
+                                             A0,                          &
+                                             Ac,                          &
+                                             invT,                        &
+                                             fc,                          &
+                                             code_seq,                    &
+                                             carrier,                     &
+                                             complex_env,                 &
+                                             signal,                      &
+                                             samples,                     &
+                                             carrier_i,                   &
+                                             carrier_q,                   &
+                                             signal_i,                    &
+                                             signal_q,                    &
+                                             complex_env_i,               &
+                                             complex_env_q,               &
+                                             ioerr)
+          use omp_lib
+          implicit none
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          interface 
+                   function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                            use iso_c_binding, only : c_long_long 
+                            integer(c_long_long) :: rdtsc_wrap 
+                    end function rdtsc_wrap 
+               end interface
+#endif 
+           
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          character(*), parameter :: sub_name = "modulate_AM_broadband_signal_v2"
+#endif 
+          character(len=*),                         intent(in), value :: envelope_type 
+          integer(kind=i4),                         intent(in), value :: baude_rate 
+          integer(kind=i4),                         intent(in), value :: Ns 
+          integer(kind=i4),                         intent(in), value :: Ne 
+          integer(kind=i4),                         intent(in), value :: Ts 
+          integer(kind=i4),                         intent(in), value :: Te 
+          complex(kind=sp),                         intent(in), value :: A0 
+          complex(kind=sp),                         intent(in), value :: Ac ! carrier amplitude 
+          real(kind=sp),                            intent(in), value :: invT 
+          real(kind=sp),                            intent(in), value :: fc 
+          real(kind=sp),    dimension(1:baude_rate),intent(in)        :: code_seq 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: carrier 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: complex_env 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: signal 
+          complex(kind=sp), dimension(Ns:Ne,Ts:Te), intent(out)       :: samples 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: carrier_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: carrier_q 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: signal_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: signal_q 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: complex_env_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: complex_env_q 
+          integer(kind=i4),                         intent(out)       :: ioerr 
+          ! Locals
+          complex(kind=sp), automatic :: yc_t 
+          complex(kind=sp), automatic :: ctmp 
+          complex(kind=sp), automatic :: sig_sum 
+          complex(kind=sp), parameter :: j = cmplx(0.0_sp,1.0_sp)
+          real(kind=sp),    parameter :: C6283185307179586476925286766559 = &
+                                               6.283185307179586476925286766559_sp
+          real(kind=sp),    parameter :: C314159265358979323846264338328 = &
+                                               3.14159265358979323846264338328_sp
+          real(kind=sp),    parameter :: TRAP_ALPHA = 0.25_sp ! Rise/fall fraction (0 < alpha <= 0.5)
+          real(kind=sp),    automatic :: r_phase
+          real(kind=sp),    automatic :: rand_r 
+          real(kind=sp),    automatic :: eff_invT
+          real(kind=sp),    automatic :: dt_norm
+          real(kind=sp),    automatic :: t_norm
+          real(kind=sp),    automatic :: tau
+          real(kind=sp),    automatic :: env_val
+          real(kind=sp),    automatic :: r_seq 
+          integer(kind=i4), automatic :: trunc_r
+          integer(kind=i4), automatic :: n_sym
+          integer(kind=i4), automatic :: i__,j__ 
+          ! Exec code 
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          print*, "File:     ", __FILE__
+          print*, "Procedure:", sub_name 
+          print*, "LOC:      ", __LINE__ 
+          print*, "TSC-Start:", rdtsc_wrap()
+#endif 
+
+          ! Validate array bounds before indexing code_seq(1:baude_rate) and (Ts:Te)
+          if ((Ns < 1_i4) .or. (Ne > baude_rate) .or. (Ns > Ne)) then
+             ioerr = -2_i4
+             return
+          end if
+          if (Ts > Te) then
+             ioerr = -3_i4
+             return
+          end if
+
+          ! Determine normalized symbol step so [Ts, Te] spans n_sym = (Ne - Ns + 1) symbols
+          n_sym = Ne - Ns + 1_i4
+          if (invT > 0.0_sp) then
+             eff_invT = invT
+          else
+             eff_invT = real(n_sym, kind=sp) / max(1.0_sp, real(Te - Ts + 1_i4, kind=sp))
+          end if
+          dt_norm = real(n_sym, kind=sp) / max(1.0_sp, real(Te - Ts + 1_i4, kind=sp))
+
+          ! Initial random carrier phase phi_0 in [-pi, pi]
+          r_phase = 0.0_sp 
+          call random_seed()
+          call random_number(rand_r)
+          trunc_r = floor(2.0_sp * rand_r)
+          if (trunc_r .eq. 1_i4) then 
+             r_phase = rand_r * C314159265358979323846264338328
+          else
+             r_phase = -C314159265358979323846264338328 * rand_r
+          end if 
+
+          select case (trim(adjustl(envelope_type)))
+               case ("Trapezoidal", "trapezoidal")
+                  do i__ = Ts, Te 
+                     t_norm       = real(i__ - Ts, kind=sp) * dt_norm
+                     ! Carrier: Ac * exp(j * (2*pi*fc*(t_norm/eff_invT) + phi_0))
+                     carrier(i__) = Ac * exp(j * (C6283185307179586476925286766559 * &
+                                             fc * (t_norm / eff_invT) + r_phase))
+                     sig_sum      = cmplx(0.0_sp, 0.0_sp)
+!$omp simd linear(j__:1) reduction(+:sig_sum) 
+                     do j__ = Ns, Ne 
+                        r_seq   = code_seq(j__)
+                        tau     = t_norm - real(j__ - Ns, kind=sp)
+                        if ((tau >= 0.0_sp) .and. (tau <= 1.0_sp)) then
+                           if (tau < TRAP_ALPHA) then
+                              env_val = tau / TRAP_ALPHA
+                           else if (tau <= (1.0_sp - TRAP_ALPHA)) then
+                              env_val = 1.0_sp
+                           else
+                              env_val = (1.0_sp - tau) / TRAP_ALPHA
+                           end if
+                        else
+                           env_val = 0.0_sp
+                        end if
+                        yc_t             = A0 * env_val
+                        ctmp             = yc_t * r_seq
+                        sig_sum          = sig_sum + ctmp
+                        samples(j__,i__) = ctmp
+                     end do 
+                     complex_env(i__)      = sig_sum
+                     signal(i__)           = sig_sum * carrier(i__)
+                     carrier_i(i__)        = real(carrier(i__))
+                     carrier_q(i__)        = aimag(carrier(i__))
+                     signal_i(i__)         = real(signal(i__))
+                     signal_q(i__)         = aimag(signal(i__))
+                     complex_env_i(i__)    = real(complex_env(i__))
+                     complex_env_q(i__)    = aimag(complex_env(i__))
+                  end do 
+
+               case ("Sine_squared", "sine_squared")
+                  do i__ = Ts, Te 
+                     t_norm       = real(i__ - Ts, kind=sp) * dt_norm
+                     carrier(i__) = Ac * exp(j * (C6283185307179586476925286766559 * &
+                                             fc * (t_norm / eff_invT) + r_phase))
+                     sig_sum      = cmplx(0.0_sp, 0.0_sp)
+!$omp simd linear(j__:1) reduction(+:sig_sum)
+                     do j__ = Ns, Ne 
+                        r_seq   = code_seq(j__)
+                        tau     = t_norm - real(j__ - Ns, kind=sp)
+                        if ((tau >= 0.0_sp) .and. (tau <= 1.0_sp)) then
+                           ! sin^2(pi * tau) = 0.5 * (1 - cos(2*pi * tau))
+                           env_val = 0.5_sp * (1.0_sp - cos(C6283185307179586476925286766559 * tau))
+                        else
+                           env_val = 0.0_sp
+                        end if
+                        yc_t             = A0 * env_val
+                        ctmp             = yc_t * r_seq
+                        sig_sum          = sig_sum + ctmp
+                        samples(j__,i__) = ctmp
+                     end do 
+                     complex_env(i__)      = sig_sum
+                     signal(i__)           = sig_sum * carrier(i__)
+                     carrier_i(i__)        = real(carrier(i__))
+                     carrier_q(i__)        = aimag(carrier(i__))
+                     signal_i(i__)         = real(signal(i__))
+                     signal_q(i__)         = aimag(signal(i__))
+                     complex_env_i(i__)    = real(complex_env(i__))
+                     complex_env_q(i__)    = aimag(complex_env(i__))
+                  end do
+               case ("Sine", "sine")
+                  do i__ = Ts, Te
+                     t_norm       = real(i__ - Ts, kind=sp) * dt_norm
+                     carrier(i__) = Ac * exp(j * (C6283185307179586476925286766559 * &
+                                             fc * (t_norm / eff_invT) + r_phase))
+                     sig_sum      = cmplx(0.0_sp, 0.0_sp)
+!$omp simd linear(j__:1) reduction(+:sig_sum)
+                     do j__ = Ns, Ne
+                        r_seq   = code_seq(j__)
+                        tau     = t_norm - real(j__ - Ns, kind=sp)
+                        if ((tau >= 0.0_sp) .and. (tau <= 1.0_sp)) then
+                        ! Half-sine pulse: sin(pi * tau)
+                           env_val = sin(C314159265358979323846264338328 * tau)
+                        else
+                           env_val = 0.0_sp
+                        end if
+                        yc_t             = A0 * env_val
+                        ctmp             = yc_t * r_seq
+                        sig_sum          = sig_sum + ctmp
+                        samples(j__,i__) = ctmp
+                     end do
+                     complex_env(i__)      = sig_sum
+                     signal(i__)           = sig_sum * carrier(i__)
+                     carrier_i(i__)        = real(carrier(i__))
+                     carrier_q(i__)        = aimag(carrier(i__))
+                     signal_i(i__)         = real(signal(i__))
+                     signal_q(i__)         = aimag(signal(i__))
+                     complex_env_i(i__)    = real(complex_env(i__))
+                     complex_env_q(i__)    = aimag(complex_env(i__))
+                  end do
+               case default
+               print*, "Invalid switch variable: ", envelope_type
+               ioerr = -1_i4
+               return
+          end select
+          ioerr = 0_i4
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          print*, "[EXECUTION-TRACE: END]"
+          print*, "TSC-End:", rdtsc_wrap()
+#endif
+      end subroutine modulate_AM_broadband_signal_v2
 
 
      ! Start of computational subroutines
      ! Signal derived type is completely decomposed
-     subroutine modulate_add_noise_AM_broadband_signal(envelope_type,               &
+     subroutine modulate_add_noise_AM_broadband_signal_v1(envelope_type,               &
                                                        baude_rate,                  &
                                                        Ns,                          &
                                                        Ne,                          &
@@ -1706,17 +1910,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                   if(which_distro .eq. "random_normal") then 
                      c_scale = cmplx(scale_r,scale_i)
                      !c_amp   = A0/C314159265358979323846264338328
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                      do i__ = Ts,Te 
                          t_i_re       = random_normal_clamped()
                          t_i_im       = random_normal_clamped()
@@ -1756,18 +1949,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                      end do 
                   else if(which_distro .eq. "rand_exponential_clamped") then 
                      c_scale = cmplx(scale_r,scale_i)
-                     
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                      do i__ = Ts,Te 
                          t_i_re       = random_exponential_clamped()
                          t_i_im       = random_exponential_clamped()
@@ -1806,19 +1987,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          complex_env_q(i__)    = aimag(complex_env(i__))
                      end do 
                   else if (which_distro .eq. "rand_weibull_clamped") then 
-                         c_scale = cmplx(scale_r,scale_i)
-                        
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
+                     c_scale = cmplx(scale_r,scale_i)
                      do i__ = Ts,Te 
                          t_i_re       = random_Weibull_clamped(rd_params.random_weibull_a_r)
                          t_i_im       = random_Weibull_clamped(rd_params.random_weibull_a_i)
@@ -1857,19 +2026,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          complex_env_q(i__)    = aimag(complex_env(i__))
                      end do 
                   else if (which_distro .eq. "random_beta_clamped") then 
-                          c_scale = cmplx(scale_r,scale_i)
-                          
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
+                     c_scale = cmplx(scale_r,scale_i)
                      do i__ = Ts,Te 
                          t_i_re       = random_beta_clamped(rd_params.random_beta_aa_r, &
                                                             rd_params.random_beta_aa_i, &
@@ -1933,17 +2090,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                      print*,"random_phase=", r_phase 
                      if(which_distro .eq. "random_normal") then 
                         c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                         do i__ = Ts,Te 
                            t_i_re       = random_normal_clamped()
                            t_i_im       = random_normal_clamped()
@@ -1980,17 +2126,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                        end do  
                      else if (which_distro .eq. "rand_exponential_clamped") then 
                         c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                         do i__ = Ts,Te 
                            t_i_re       = random_exponential_clamped()
                            t_i_im       = random_exponential_clamped()
@@ -2027,17 +2162,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                        end do  
                      else if (which_distro .eq. "rand_weibull_clamped") then 
                         c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                         do i__ = Ts,Te 
                            t_i_re       = random_Weibull_clamped(rd_params.random_weibull_a_r)
                            t_i_im       = random_Weibull_clamped(rd_params.random_weibull_a_i)
@@ -2074,17 +2198,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                        end do  
                      else if (which_distro .eq. "random_beta_clamped") then 
                          c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                         do i__ = Ts,Te 
                            t_i_re       = random_beta_clamped(rd_params.random_beta_aa_r, &
                                                               rd_params.random_beta_bb_r, &
@@ -2145,17 +2258,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                      print*,"random_phase=", r_phase 
                      if(which_distro .eq. "random_normal") then 
                         c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                         do i__ = Ts,Te 
                            t_i_re       = random_normal_clamped()
                            t_i_im       = random_normal_clamped()
@@ -2192,17 +2294,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                         end do 
                      else if (which_distro .eq. "rand_exponential_clamped") then 
                               c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                               do i__ = Ts,Te 
                                  t_i_re       = random_exponential_clamped()
                                  t_i_im       = random_exponential_clamped()
@@ -2239,17 +2330,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            end do     
                      else if (which_distro .eq. "rand_weibull_clamped") then 
                               c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                               do i__ = Ts,Te 
                                  t_i_re       = random_Weibull_clamped(rd_params.random_weibull_a_r)
                                  t_i_im       = random_Weibull_clamped(rd_params.random_weibull_a_i)
@@ -2286,17 +2366,6 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            end do     
                      else if (which_distro .eq. "rand_beta_clamped") then 
                               c_scale = cmplx(scale_r,scale_i)
-!dir$ assume_aligned code_seq:64
-!dir$ assume_aligned carrier:64
-!dir$ assume_aligned complex_env:64
-!dir$ assume_aligned signal:64
-!dir$ assume_aligned samples:64
-!dir$ assume_aligned carrier_i:64
-!dir$ assume_aligned carrier_q:64
-!dir$ assume_aligned signal_i:64
-!dir$ assume_aligned signal_q:64
-!dir$ assume_aligned complex_env_i:64
-!dir$ assume_aligned complex_env_q:64
                               do i__ = Ts,Te 
                                  t_i_re       = random_beta_clamped(rd_params.random_beta_aa_r,  &
                                                                     rd_params.random_beta_bb_r,  &
@@ -2350,8 +2419,267 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
           print*, "[EXECUTION-TRACE: END]"
           print*, "TSC-End:", rdtsc_wrap()
 #endif              
-     end subroutine modulate_add_noise_AM_broadband_signal
+     end subroutine modulate_add_noise_AM_broadband_signal_v1 
+ 
 
+          ! Start of computational subroutines
+     ! Signal derived type is completely decomposed
+     subroutine modulate_add_noise_AM_broadband_signal_v2(envelope_type,               &
+                                                       baude_rate,                  &
+                                                       Ns,                          &
+                                                       Ne,                          &
+                                                       Ts,                          &
+                                                       Te,                          &
+                                                       A0,                          &
+                                                       Ac,                          &
+                                                       invT,                        &
+                                                       fc,                          &
+                                                       scale_r,                     &
+                                                       scale_i,                     &
+                                                       rd_params,                   &
+                                                       which_distro,                &
+                                                       code_seq,                    &
+                                                       carrier,                     &
+                                                       complex_env,                 &
+                                                       signal,                      &
+                                                       samples,                     &
+                                                       carrier_i,                   &
+                                                       carrier_q,                   &
+                                                       signal_i,                    &
+                                                       signal_q,                    &
+                                                       complex_env_i,               &
+                                                       complex_env_q,               &
+                                                       ioerr)
+          use omp_lib
+          use rand_scalar_distributions
+          implicit none
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          interface 
+                   function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                            use iso_c_binding, only : c_long_long 
+                            integer(c_long_long) :: rdtsc_wrap 
+                    end function rdtsc_wrap 
+               end interface
+#endif 
+           
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+          character(*), parameter :: sub_name = "modulate_add_noise_AM_broadband_signal"
+#endif 
+          character(len=*),                         intent(in), value :: envelope_type 
+          integer(kind=i4),                         intent(in), value :: baude_rate 
+          integer(kind=i4),                         intent(in), value :: Ns 
+          integer(kind=i4),                         intent(in), value :: Ne 
+          integer(kind=i4),                         intent(in), value :: Ts 
+          integer(kind=i4),                         intent(in), value :: Te 
+          complex(kind=sp),                         intent(in)        :: A0 
+          complex(kind=sp),                         intent(inout)     :: Ac ! carrier amplitude 
+          real(kind=sp),                            intent(in), value :: invT 
+          real(kind=sp),                            intent(in), value :: fc 
+          real(kind=sp),                            intent(in), value :: scale_r 
+          real(kind=sp),                            intent(in), value :: scale_i
+          type(rand_distro_params_t),               intent(in)        :: rd_params 
+          character(len=*),                         intent(in)        :: which_distro 
+          real(kind=sp),    dimension(1:baude_rate),intent(in)        :: code_seq 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: carrier 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: complex_env 
+          complex(kind=sp), dimension(Ts:Te),       intent(out)       :: signal 
+          complex(kind=sp), dimension(Ns:Ne,Ts:Te), intent(out)       :: samples 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: carrier_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: carrier_q 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: signal_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: signal_q 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: complex_env_i 
+          real(kind=sp),    dimension(Ts:Te),       intent(out)       :: complex_env_q 
+          integer(kind=i4),                         intent(out)       :: ioerr 
+          ! Locals
+          complex(kind=sp), automatic :: Ac_noisy
+          complex(kind=sp), automatic :: A0_noisy
+          complex(kind=sp), automatic :: yc_t 
+          complex(kind=sp), automatic :: ctmp 
+          complex(kind=sp), automatic :: sig_sum 
+          complex(kind=sp), automatic :: c_scale 
+          complex(kind=sp), automatic :: c_rand_i 
+          complex(kind=sp), automatic :: c_rand_j 
+          complex(kind=sp), parameter :: j = cmplx(0.0_sp,1.0_sp)
+          real(kind=sp),    parameter :: C6283185307179586476925286766559 = &
+                                               6.283185307179586476925286766559_sp
+          real(kind=sp),    parameter :: C314159265358979323846264338328 = &
+                                               3.14159265358979323846264338328_sp
+          real(kind=sp),    parameter :: TRAP_ALPHA = 0.25_sp
+          real(kind=sp),    automatic :: r_phase
+          real(kind=sp),    automatic :: rand_r 
+          real(kind=sp),    automatic :: t_i_re 
+          real(kind=sp),    automatic :: t_i_im 
+          real(kind=sp),    automatic :: t_j_re
+          real(kind=sp),    automatic :: t_j_im
+          real(kind=sp),    automatic :: eff_invT
+          real(kind=sp),    automatic :: dt_norm
+          real(kind=sp),    automatic :: t_norm
+          real(kind=sp),    automatic :: tau
+          real(kind=sp),    automatic :: env_val
+          real(kind=sp),    automatic :: r_seq 
+          integer(kind=i4), automatic :: trunc_r
+          integer(kind=i4), automatic :: env_id
+          integer(kind=i4), automatic :: dist_id
+          integer(kind=i4), automatic :: n_sym
+          integer(kind=i4), automatic :: i__,j__ 
+          ! Exec code 
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+         print*, "File:     ", __FILE__
+         print*, "Procedure:", sub_name 
+         print*, "LOC:      ", __LINE__ 
+         print*, "TSC-Start:", rdtsc_wrap()
+#endif 
+
+          ! Validate array bounds
+         if ((Ns < 1_i4) .or. (Ne > baude_rate) .or. (Ns > Ne)) then
+             ioerr = -2_i4
+             return
+         end if
+         if (Ts > Te) then
+             ioerr = -3_i4
+             return
+         end if
+
+          ! Validate envelope_type
+         select case (trim(adjustl(envelope_type)))
+             case ("Trapezoidal", "trapezoidal")
+                env_id = 1_i4
+             case ("Sine_squared", "sine_squared")
+                env_id = 2_i4
+             case ("Sine", "sine")
+                env_id = 3_i4
+             case default
+                print*, "Invalid switch variable: ", envelope_type
+                ioerr = -1_i4
+                return
+         end select
+
+          ! Validate noise distribution selector
+         select case (trim(adjustl(which_distro)))
+             case ("random_normal", "random_normal_clamped")
+                dist_id = 1_i4
+             case ("rand_exponential_clamped", "random_exponential_clamped")
+                dist_id = 2_i4
+             case ("rand_weibull_clamped", "random_weibull_clamped")
+                dist_id = 3_i4
+             case ("rand_beta_clamped", "random_beta_clamped")
+                dist_id = 4_i4
+             case default
+                print*, "Invalid distribution selector: ", which_distro
+                ioerr = -4_i4
+                return
+         end select
+
+          ! Determine normalized symbol step so [Ts, Te] spans n_sym = (Ne - Ns + 1) symbols
+         n_sym = Ne - Ns + 1_i4
+         if (invT > 0.0_sp) then
+             eff_invT = invT
+         else
+             eff_invT = real(n_sym, kind=sp) / max(1.0_sp, real(Te - Ts + 1_i4, kind=sp))
+         end if
+         dt_norm = real(n_sym, kind=sp) / max(1.0_sp, real(Te - Ts + 1_i4, kind=sp))
+         c_scale = cmplx(scale_r, scale_i, kind=sp)
+
+          ! Initial random carrier phase phi_0 in [-pi, pi]
+         r_phase = 0.0_sp 
+         call random_seed()
+         call random_number(rand_r)
+         trunc_r = floor(2.0_sp * rand_r)
+         if (trunc_r .eq. 1_i4) then 
+             r_phase = rand_r * C314159265358979323846264338328
+         else
+             r_phase = -C314159265358979323846264338328 * rand_r
+         end if 
+
+         do i__ = Ts, Te 
+             ! Sample carrier additive noise
+            select case (dist_id)
+                case (1_i4)
+                   t_i_re = random_normal_clamped()
+                   t_i_im = random_normal_clamped()
+                case (2_i4)
+                   t_i_re = random_exponential_clamped()
+                   t_i_im = random_exponential_clamped()
+                case (3_i4)
+                   t_i_re = random_Weibull_clamped(rd_params.random_weibull_a_r)
+                   t_i_im = random_Weibull_clamped(rd_params.random_weibull_a_i)
+                case (4_i4)
+                   t_i_re = random_beta_clamped(rd_params.random_beta_aa_r, &
+                                                rd_params.random_beta_bb_r, &
+                                                rd_params.random_beta_first)
+                   t_i_im = random_beta_clamped(rd_params.random_beta_aa_i, &
+                                                rd_params.random_beta_bb_i, &
+                                                rd_params.random_beta_first)
+            end select
+            c_rand_i     = cmplx(t_i_re, t_i_im, kind=sp)
+            Ac_noisy     = Ac + c_rand_i * c_scale
+            t_norm       = real(i__ - Ts, kind=sp) * dt_norm
+            carrier(i__) = Ac_noisy * exp(j * (C6283185307179586476925286766559 * &
+                                          fc * (t_norm / eff_invT) + r_phase))
+            sig_sum      = cmplx(0.0_sp, 0.0_sp)
+            do j__ = Ns, Ne
+            ! Sample symbol-level additive noise
+               select case (dist_id)
+                  case (1_i4)
+                     t_j_re = random_normal_clamped()
+                     t_j_im = random_normal_clamped()
+                  case (2_i4)
+                     t_j_re = random_exponential_clamped()
+                     t_j_im = random_exponential_clamped()
+                  case (3_i4)
+                     t_j_re = random_Weibull_clamped(rd_params.random_weibull_a_r)
+                     t_j_im = random_Weibull_clamped(rd_params.random_weibull_a_i)
+                  case (4_i4)
+                     t_j_re = random_beta_clamped(rd_params.random_beta_aa_r, &
+                                               rd_params.random_beta_bb_r, &
+                                               rd_params.random_beta_first)
+                     t_j_im = random_beta_clamped(rd_params.random_beta_aa_i, &
+                                               rd_params.random_beta_bb_i, &
+                                               rd_params.random_beta_first)
+                  end select
+                  c_rand_j = cmplx(t_j_re, t_j_im, kind=sp)
+                  A0_noisy = A0 + c_rand_j * c_scale
+                  r_seq    = code_seq(j__)
+                  tau      = t_norm - real(j__ - Ns, kind=sp)
+                  if ((tau >= 0.0_sp) .and. (tau <= 1.0_sp)) then
+                  select case (env_id)
+                     case (1_i4) ! Trapezoidal
+                        if (tau < TRAP_ALPHA) then
+                           env_val = tau / TRAP_ALPHA
+                        else if (tau <= (1.0_sp - TRAP_ALPHA)) then
+                           env_val = 1.0_sp
+                        else
+                           env_val = (1.0_sp - tau) / TRAP_ALPHA
+                        end if
+                        case (2_i4) ! Sine_squared
+                           env_val = 0.5_sp * (1.0_sp - cos(C6283185307179586476925286766559 * tau))
+                        case (3_i4) ! Sine
+                           env_val = sin(C314159265358979323846264338328 * tau)
+                     end select
+                  else
+                     env_val = 0.0_sp
+                  end if
+                  yc_t             = A0_noisy * env_val
+                  ctmp             = yc_t * r_seq
+                  sig_sum          = sig_sum + ctmp
+                  samples(j__,i__) = ctmp
+            end do
+            complex_env(i__)   = sig_sum
+            signal(i__)        = sig_sum * carrier(i__)
+            carrier_i(i__)     = real(carrier(i__))
+            carrier_q(i__)     = aimag(carrier(i__))
+            signal_i(i__)      = real(signal(i__))
+            signal_q(i__)      = aimag(signal(i__))
+            complex_env_i(i__) = real(complex_env(i__))
+            complex_env_q(i__) = aimag(complex_env(i__))
+         end do
+         ioerr = 0_i4
+#if (AM_BROADBAND_SIGNAL_EXEC_TRACE) == 1
+         print*, "[EXECUTION-TRACE: END]"
+         print*, "TSC-End:", rdtsc_wrap()
+#endif
+      end subroutine modulate_add_noise_AM_broadband_signal_v2 
 
 
 
