@@ -639,7 +639,7 @@ subroutine generate_with_user_data_simd(this,user_symbols,n_T,n_K,ier)
     real(kind=sp),    automatic :: invT, t_i 
     real(kind=sp),    automatic :: carrier_arg, cos_carrier, sin_carrier 
     real(kind=sp),    automatic :: k_j, arg, sym  
-    real(kind=sp),    automatic :: pm, I, Q 
+    real(kind=sp),    automatic :: pm, Ibb, Qbb, Irf, Qrf  
     integer(kind=i4), automatic :: ii, jj 
     real(kind=sp),    parameter :: C6283185307179586476925286766559 = 6.283185307179586476925286766559_sp
 
@@ -686,8 +686,10 @@ subroutine generate_with_user_data_simd(this,user_symbols,n_T,n_K,ier)
            arg = t_i - k_j*T 
            sym = user_symbols(jj + 1_i4, ii + 1_i4)
            pm  = cos_sample(this.m_A, this.m_n, arg, invT) * sym 
-           I   = cos(pm)*cos_carrier 
-           Q   = sin(pm)*sin_carrier 
+           Ibb = cos(pm)
+           Qbb = sin(pm)
+           Irf   = Ibb*cos_carrier-Qbb*sin_carrier  
+           Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
            sample = cmplx(I, -Q, kind=sp)
            sum = sum + sample
         end do 
