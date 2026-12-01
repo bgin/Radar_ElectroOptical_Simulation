@@ -2691,8 +2691,8 @@ module atmos_refraction
             t0    = cos(z0)
             cos2z0= t0*t0 
             t1    = ctgz0/cos2z0
-            t2    = (-2.0_sp*delNm)/m
-            c5mm  = 5.0_dp*m*m 
+            t2    = (-2.0_sp*delnM)/m
+            c5mm  = 5.0_sp*m*m 
             trm1  = t2*t1 
             c3m   = 3.0_sp*m
             trm2  = (C1-sqr)+(C1/c3m)*m-C1*sqr+C1
