@@ -2153,7 +2153,7 @@ module atmos_refraction
             real(kind=dp), automatic :: earg, exp1, t0, t1, strm 
             sba  = sqrt(2.0_dp*beta*a)
             tgz0 = tan(z0)
-            ctgz0= 1.0_dp/tgz
+            ctgz0= 1.0_dp/tgz0
             earg = beta*a/(tgz0*tgz0)
             exp1 = exp(earg)
             t0   = dn0*(sba/tgz0)*exp1 
@@ -2605,7 +2605,7 @@ module atmos_refraction
             real(kind=sp), automatic :: fcr, sfc 
             sfc = 2.0_sp*fc*fc 
             fcr = sqrt(80.8_sp*Nmf)
-            dnM = fcr*fcr/sfc  
+            dnM = (fcr*fcr)/sfc  
        end function compute_delnM_f414_r4
 
        elemental function compute_delnM_f414_r8(fc,Nmf) result(dnM)
@@ -2621,7 +2621,7 @@ module atmos_refraction
             real(kind=dp), automatic :: fcr, sfc 
             sfc = 2.0_dp*fc*fc 
             fcr = sqrt(80.8_dp*Nmf)
-            dnM = fcr*fcr/sfc  
+            dnM = (fcr*fcr)/sfc  
        end function compute_delnM_f414_r8
 
        elemental function compute_delnEps_f421_r4(fc,Nmf,beta,d) result(dnE)
