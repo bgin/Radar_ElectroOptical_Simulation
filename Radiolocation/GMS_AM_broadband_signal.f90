@@ -1404,7 +1404,7 @@ module mod_AM_broadband_signal
                   do i__ = Ts,Te 
                      r_t          = real(i__,kind=sp)
                      fs_i         = r_t*Tp_i 
-                     carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                     carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                      sig_sum      = cmplx(0.0_sp,0.0_sp)
                      c_amp        = cmplx(0.0_sp,0.0_sp)
 !$omp simd linear(j__:1) aligned(code_seq,samples:64) reduction(+:sig_sum) 
@@ -1451,7 +1451,7 @@ module mod_AM_broadband_signal
                    do i__ = Ts,Te 
                       r_t          = real(i__,kind=sp)
                       fs_i         = r_t*Tp_i 
-                      carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                      carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                       sig_sum      = cmplx(0.0_sp,0.0_sp)
 !$omp simd linear(j__:1) aligned(code_seq,samples:64) reduction(+:sig_sum)
                       do j__ = Ns,Ne 
@@ -1494,7 +1494,7 @@ module mod_AM_broadband_signal
                    do i__ = Ts,Te 
                       r_t          = real(i__,kind=sp)
                       fs_i         = r_t*Tp_i
-                      carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                      carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                       sig_sum      = cmplx(0.0_sp,0.0_sp)
 !$omp simd linear(j__:1) aligned(code_seq,samples:64) reduction(+:sig_sum)
                       do j__ = Ns,Ne 
@@ -1917,7 +1917,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          Ac           = Ac+c_rand_i*c_scale 
                          r_t          = real(i__,kind=sp)
                          fs_i         = r_t*Tp_i 
-                         carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                         carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                          sig_sum      = cmplx(0.0_sp,0.0_sp)
                          c_amp        = cmplx(0.0_sp,0.0_sp)
                          do j__ = Ns,Ne 
@@ -1956,7 +1956,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          Ac           = Ac+c_rand_i*c_scale 
                          r_t          = real(i__,kind=sp)
                          fs_i         = r_t*Tp_i 
-                         carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                         carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                          sig_sum      = cmplx(0.0_sp,0.0_sp)
                          c_amp        = cmplx(0.0_sp,0.0_sp)
                          do j__ = Ns,Ne 
@@ -1995,7 +1995,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          Ac           = Ac+c_rand_i*c_scale 
                          r_t          = real(i__,kind=sp)
                          fs_i         = r_t*Tp_i 
-                         carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                         carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                          sig_sum      = cmplx(0.0_sp,0.0_sp)
                          c_amp        = cmplx(0.0_sp,0.0_sp)
                          do j__ = Ns,Ne 
@@ -2038,7 +2038,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                          Ac           = Ac+c_rand_i*c_scale 
                          r_t          = real(i__,kind=sp)
                          fs_i         = r_t*Tp_i 
-                         carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                         carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                          sig_sum      = cmplx(0.0_sp,0.0_sp)
                          c_amp        = cmplx(0.0_sp,0.0_sp)
                          do j__ = Ns,Ne 
@@ -2097,7 +2097,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            Ac           = Ac+c_rand_i*c_scale
                            r_t          = real(i__,kind=sp)
                            fs_i         = r_t*Tp_i 
-                           carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                           carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                            sig_sum      = cmplx(0.0_sp,0.0_sp)
                            A0_cpy       = A0
                            do j__ = Ns,Ne 
@@ -2133,7 +2133,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            Ac           = Ac+c_rand_i*c_scale
                            r_t          = real(i__,kind=sp)
                            fs_i         = r_t*Tp_i 
-                           carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                           carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                            sig_sum      = cmplx(0.0_sp,0.0_sp)
                            A0_cpy       = A0 
                            do j__ = Ns,Ne 
@@ -2169,7 +2169,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            Ac           = Ac+c_rand_i*c_scale
                            r_t          = real(i__,kind=sp)
                            fs_i         = r_t*Tp_i 
-                           carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                           carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                            sig_sum      = cmplx(0.0_sp,0.0_sp)
                            A0_cpy       = A0 
                            do j__ = Ns,Ne 
@@ -2209,7 +2209,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            Ac           = Ac+c_rand_i*c_scale
                            r_t          = real(i__,kind=sp)
                            fs_i         = r_t*Tp_i 
-                           carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                           carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                            sig_sum      = cmplx(0.0_sp,0.0_sp)
                            A0_cpy       = A0 
                            do j__ = Ns,Ne 
@@ -2265,7 +2265,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                            Ac           = Ac+c_rand_i*c_scale
                            r_t          = real(i__,kind=sp)
                            fs_i         = r_t*Tp_i 
-                           carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                           carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                            sig_sum      = cmplx(0.0_sp,0.0_sp)
                            A0_cpy       = A0 
                            do j__ = Ns,Ne 
@@ -2301,7 +2301,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                                  Ac           = Ac+c_rand_i*c_scale
                                  r_t          = real(i__,kind=sp)
                                  fs_i         = r_t*Tp_i 
-                                 carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                                 carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                                  sig_sum      = cmplx(0.0_sp,0.0_sp)
                                  A0_cpy       = A0 
                                  do j__ = Ns,Ne 
@@ -2337,7 +2337,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                                  Ac           = Ac+c_rand_i*c_scale
                                  r_t          = real(i__,kind=sp)
                                  fs_i         = r_t*Tp_i 
-                                 carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                                 carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                                  sig_sum      = cmplx(0.0_sp,0.0_sp)
                                  A0_cpy       = A0 
                                  do j__ = Ns,Ne 
@@ -2377,7 +2377,7 @@ Trapezoidal_Wave = a/pi*(asin(sin((pi/m)*x+l))+acos(cos((pi/m)*x+l)))-a/2+c;
                                  Ac           = Ac+c_rand_i*c_scale
                                  r_t          = real(i__,kind=sp)
                                  fs_i         = r_t*Tp_i 
-                                 carrier(i__) = Ac*exp(j*C6283185307179586476925286766559*fc*fs_i+r_phase)
+                                 carrier(i__) = Ac*exp(j*(C6283185307179586476925286766559*fc*fs_i+r_phase))
                                  sig_sum      = cmplx(0.0_sp,0.0_sp)
                                  A0_cpy       = A0 
                                  do j__ = Ns,Ne 
