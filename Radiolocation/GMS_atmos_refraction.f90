@@ -3103,7 +3103,7 @@ module atmos_refraction
              scosz0 = t0*t0 
              delnM  = compute_delnM_f414_r4(fc,Nmf)
              trm2   = tgz0/scosz0
-             t0     = delNm*0.5_sp 
+             t0     = delnM*0.5_sp 
              trm1   = C0666666666666666666666666666667*delnM*dR0 
              alpha  = (trm1+t0)*trm2
       end function refraction_angle_ionosphere_z0le60_f425_r4
