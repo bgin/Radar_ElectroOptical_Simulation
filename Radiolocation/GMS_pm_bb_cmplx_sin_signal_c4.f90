@@ -428,7 +428,7 @@ subroutine copy_assign(this,other,use_memset,ier)
         return 
     end if 
     if(other.m_build_state .eq. .false.) then 
-        ier = -4_i4 
+       ier = -4_i4 
         return 
     end if
     if(allocated(other.m_signal_samples) .eq. .false.) then 
