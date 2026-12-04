@@ -26,7 +26,7 @@ module mod_pm_bb_cmplx_cos_signal_c4
  !
  !
  !
- !          Module  name: mod_pm_bb_cmplx_cos_signal_r4
+ !          Module  name: mod_pm_bb_cmplx_cos_signal_c4
  !                         
  !          
  !          Purpose:
@@ -405,16 +405,22 @@ subroutine copy_assign(this,other,use_memset,ier)
        ier = -1_i4 
        return 
     end if 
-    if((this.m_build_state .eq. .false.) .AND. &
-       (allocated(this.m_signal_samples) .eq. .false.)) then
-        ier = -1_i4 
+    if(this.m_build_state .eq. .false.) then 
+        ier = -2_i4 
         return 
     end if
-    if((other.m_build_state .eq. .false.) .AND. &
-       (allocated(other.m_signal_samples) .eq. .false.)) then
-        ier = -1_i4 
+    if(allocated(this.m_signal_samples) .eq. .false.) then 
+        ier = -3_i4 
+        return 
+    end if 
+    if(other.m_build_state .eq. .false.) then 
+        ier = -4_i4 
         return 
     end if
+    if(allocated(other.m_signal_samples) .eq. .false.) then 
+        ier = -5_i4 
+        return 
+    end if 
 #if (PM_BB_CMPLX_COS_SIGNAL_C4_EXEC_TRACE) == 1
        PM_BB_CMPLX_COS_SIGNAL_C4_TRACE_START
 #endif
