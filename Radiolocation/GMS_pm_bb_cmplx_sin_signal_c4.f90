@@ -193,7 +193,7 @@ subroutine construct(this,nsamples,nK,w0,ph, &
         ier = -3_i4 
         return 
     end if 
-    if(nK .le. 1_i4) then 
+    if(nK .lt. 1_i4) then 
         ier = -4_i4 
         return 
     end if 
