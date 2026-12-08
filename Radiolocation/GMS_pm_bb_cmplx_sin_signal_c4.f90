@@ -168,7 +168,7 @@ subroutine construct(this,nsamples,nK,w0,ph, &
        end interface
 #endif           
                             
-#if (PM_BB_CMPLX_sin_SIGNAL_C4_EXEC_TRACE) == 1
+#if (PM_BB_CMPLX_SIN_SIGNAL_C4_EXEC_TRACE) == 1
        character(*), parameter :: sub_name = "construct"
 #endif 
     type(pm_bb_cmplx_sin_signal_c4_t), intent(inout)    :: this 
