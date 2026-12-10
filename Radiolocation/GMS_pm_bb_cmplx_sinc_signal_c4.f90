@@ -159,7 +159,7 @@ end type pm_bb_cmplx_sinc_signal_c4_t
 
 contains 
 
-subroutine construct(this,nsamples,nK,w0,ph, &
+subroutine construct(this,nsamples,nK,w0,ph0, &
                      n,A,P,ier)
     implicit none   
 #if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
@@ -178,7 +178,7 @@ subroutine construct(this,nsamples,nK,w0,ph, &
     integer(kind=i4),                   intent(in),value :: nsamples 
     integer(kind=i4),                   intent(in),value :: nK 
     real(kind=sp),                      intent(in),value :: w0 
-    real(kind=sp),                      intent(in),value :: ph 
+    real(kind=sp),                      intent(in),value :: ph0 
     real(kind=sp),                      intent(in),value :: n 
     real(kind=sp),                      intent(in),value :: A 
     real(kind=sp),                      intent(in),value :: P 
@@ -210,7 +210,7 @@ subroutine construct(this,nsamples,nK,w0,ph, &
     this.m_nsamples = nsamples 
     this.m_nK       = nK 
     this.m_w0       = w0 
-    this.m_ph       = ph 
+    this.m_ph0      = ph0 
     this.m_n        = n 
     this.m_A        = A 
     this.m_P        = P 
@@ -221,5 +221,51 @@ subroutine construct(this,nsamples,nK,w0,ph, &
        PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
 #endif
 end subroutine construct
+
+subroutine destroy(this,to_clear_values,ier)
+    implicit none   
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       interface 
+              function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                  use iso_c_binding, only : c_long_long 
+                  integer(c_long_long) :: rdtsc_wrap 
+              end function rdtsc_wrap 
+       end interface
+#endif           
+                            
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       character(*), parameter :: sub_name = "destroy"
+#endif 
+    type(pm_bb_cmplx_sinc_signal_c4_t),intent(inout)    :: this
+    logical(kind=i4),                  intent(in)       :: to_clear_values 
+    integer(kind=i4),                  intent(inout)    :: ier 
+    ier = -9999_i4
+    if(this.m_build_state .eq. .false.) then 
+        ier = -1_i4
+        return 
+    end if
+    if(allocated(this.m_signal_samples) .eq. .false. ) then 
+        ier = -2_i4
+        return 
+    end if 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+    PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_DEALLOC(this.m_signal_samples)
+    if(to_clear_values .eq. .true.) then 
+       this.m_nsamples = 0_i4 
+       this.m_nK       = 0_i4 
+       this.m_w0       = 0.0_sp 
+       this.m_ph0      = 0.0_sp 
+       this.m_n        = 0.0_sp 
+       this.m_A        = 0.0_sp 
+       this.m_P        = 0.0_sp 
+    end if 
+    this.m_build_state = .false.
+    ier = 0_i4
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+end subroutine destroy 
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
