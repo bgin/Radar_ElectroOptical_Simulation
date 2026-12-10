@@ -1,0 +1,225 @@
+#include "GMS_config.fpp"
+
+!/*MIT License
+!Copyright (c) 2020 Bernard Gingold
+!Permission is hereby granted, free of charge, to any person obtaining a copy
+!of this software and associated documentation files (the "Software"), to deal
+!in the Software without restriction, including without limitation the rights
+!to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+!copies of the Software, and to permit persons to whom the Software is
+!furnished to do so, subject to the following conditions:
+!The above copyright notice and this permission notice shall be included in all
+!copies or substantial portions of the Software.
+!THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+!IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+!FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+!AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+!LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+!OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+!SOFTWARE.
+!*/
+
+module mod_pm_bb_cmplx_sinc_signal_c4
+
+!===================================================================================85
+ !---------------------------- DESCRIPTION ------------------------------------------85
+ !
+ !
+ !
+ !          Module  name: mod_pm_bb_cmplx_sinc_signal_c4
+ !                         
+ !          
+ !          Purpose:
+ !                       PM baseband complex sinus cardinalis wave signal (single precision)
+ !                        
+ !          History:
+ !                        Date: 10-12-2026
+ !                        Time: 06:29AM GMT+2
+ !                        
+ !          Version:
+ !
+ !                      Major: 1
+ !                      Minor: 0
+ !                      Micro: 0
+ !
+ !          Author:  
+ !                      Bernard Gingold
+ !                 
+ !          References:
+ !         
+ !                     Ported to Fortran 90 from the C++ version: "GMS_pm_bb_cmplx_sinc_signal.h" a part of the RF-EMT project 
+ !         
+ !          E-mail:
+ !                  
+ !                      beniekg@gmail.com
+!==================================================================================85
+    ! Tab:5 col - Type and etc.. definitions
+    ! Tab:10,11 col - Type , function and subroutine code blocks.
+
+    use mod_kinds,     only : i1,i4,i8,sp
+    use omp_lib
+    implicit none
+    public
+      ! Major version
+     integer(kind=i4),  parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_MAJOR = 1
+     ! Minor version
+     integer(kind=i4),  parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_MINOR = 0
+     ! Micro version
+     integer(kind=i4),  parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_MICRO = 0
+     ! Full version
+     integer(kind=i4),  parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_FULLVER =   &
+            1000*PM_BB_CMPLX_SINC_SIGNAL_C4_MAJOR+100*PM_BB_CMPLX_SINC_SIGNAL_C4_MINOR+10*PM_BB_CMPLX_SINC_SIGNAL_C4_MICRO
+     ! Module creation date
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_CREATE_DATE = "10-12-2026 06:29PM +00200 (10 DEC 2026 GMT+2)"
+     ! Module build date
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_BUILD_DATE  = __DATE__ 
+
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_BUILD_TIME  =  __TIME__
+     ! Module author info
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_AUTHOR      = "Programmer: Bernard Gingold, contact: beniekg@gmail.com"
+     ! Short description
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_SYNOPSIS    = "PM baseband complex sinus cardinalis wave signal (single precision)."
+
+     character(*),        parameter :: PM_BB_CMPLX_SINC_SIGNAL_C4_REFERENCE   = "Ported to Fortran 90 from the C++ version: 'GMS_pm_bb_cmplx_sinc_signal.h' a part of the RF-EMT project."
+
+!===========================================================================================================================================================================!
+
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_ALLOC(mem,size) if(allocated(mem)) deallocate(mem); allocate(mem size)
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_DEALLOC(mem)    if(allocated(mem)) deallocate(mem)
+
+#if !defined(PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE)
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE 0
+#endif
+
+#if !defined(PM_BB_CMPLX_SINC_SIGNAL_C4_USE_EXPLICIT_DEALLOCATION)
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_USE_EXPLICIT_DEALLOCATION 1 
+#endif 
+
+#if !defined(PM_BB_CMPLX_SINC_SIGNAL_ZERO_DIV_CHECK)
+#define PM_BB_CMPLX_SINC_SIGNAL_ZERO_DIV_CHECK 0
+#endif 
+
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START \
+print*, "[EXECUTION-TRACE: START]";\
+print*, "File:     ", __FILE__ ;\
+print*, "Procedure:", sub_name ;\
+print*, "LOC:      ", __LINE__ ;\
+print*, "TSC-Start:", rdtsc_wrap()
+
+#define PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END \
+print*, "TSC-End:", rdtsc_wrap();\
+print*, "[EXECUTION-TRACE: END]" ;\
+print*, "File:     ", __FILE__ ;\
+print*, "Procedure:", sub_name ;\
+print*, "LOC:      ", __LINE__ ;
+
+! Helper derived type for holding random-distribution parameters
+type, public :: cmplx_sinc_signal_c4_pdf_params_t 
+    SEQUENCE
+    real(kind=sp)    :: random_gamma_s_r
+    real(kind=sp)    :: random_gamma_s_i
+    logical(kind=i4) :: random_gamma_first 
+    real(kind=sp)    :: random_gamma1_s_r
+    real(kind=sp)    :: random_gamma1_s_i
+    logical(kind=i4) :: random_gamma1_first 
+    real(kind=sp)    :: random_gamma2_s_r
+    real(kind=sp)    :: random_gamma2_s_i
+    logical(kind=i4) :: random_gamma2_first
+    integer(kind=i4) :: random_chisq_ndf 
+    logical(kind=i4) :: random_chisq_first 
+    real(kind=sp)    :: random_weibull_a_r 
+    real(kind=sp)    :: random_weibull_a_i 
+    real(kind=sp)    :: random_beta_aa_r 
+    real(kind=sp)    :: random_beta_aa_i
+    real(kind=sp)    :: random_beta_bb_r 
+    real(kind=sp)    :: random_beta_bb_i 
+    logical(kind=i4) :: random_beta_first 
+    real(kind=sp)    :: random_poisson_mu_r 
+    real(kind=sp)    :: random_poisson_mu_i
+    logical(kind=i4) :: random_poisson_first
+    real(kind=sp)    :: random_von_Misses_k_r 
+    real(kind=sp)    :: random_von_Misses_k_i 
+    logical(kind=i4) :: random_von_Misses_first 
+end type cmplx_sinc_signal_c4_pdf_params_t
+
+type, public :: pm_bb_cmplx_sinc_signal_c4_t 
+    integer(kind=i4) :: m_nsamples ! total number of complex signal samples 
+    integer(kind=i4) :: m_Nk  ! number of inner loop wave components
+    real(kind=sp)    :: m_w0  ! centre carrier frequency
+    real(kind=sp)    :: m_ph0 ! initial phase offset
+    real(kind=sp)    :: m_n   ! number of 2*PI cycles 
+    real(kind=sp)    :: m_A   ! An amplitude 
+    real(kind=sp)    :: m_P   ! A period 
+    logical(kind=i4) :: m_build_state ! build state indicator set by the construct and reset by destructor
+    complex(kind=sp), dimension(:), allocatable :: m_signal_samples 
+#if defined(__INTEL_COMPILER) || defined(__ICC)
+       !dir$ attribute align : 64 :: m_signal_samples
+#endif
+end type pm_bb_cmplx_sinc_signal_c4_t
+
+contains 
+
+subroutine construct(this,nsamples,nK,w0,ph, &
+                     n,A,P,ier)
+    implicit none   
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       interface 
+              function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                  use iso_c_binding, only : c_long_long 
+                  integer(c_long_long) :: rdtsc_wrap 
+              end function rdtsc_wrap 
+       end interface
+#endif           
+                            
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       character(*), parameter :: sub_name = "construct"
+#endif 
+    type(pm_bb_cmplx_sinc_signal_c4_t), intent(inout)    :: this 
+    integer(kind=i4),                   intent(in),value :: nsamples 
+    integer(kind=i4),                   intent(in),value :: nK 
+    real(kind=sp),                      intent(in),value :: w0 
+    real(kind=sp),                      intent(in),value :: ph 
+    real(kind=sp),                      intent(in),value :: n 
+    real(kind=sp),                      intent(in),value :: A 
+    real(kind=sp),                      intent(in),value :: P 
+    integer(kind=i4),                   intent(inout)    :: ier 
+    ier = -9999
+    if(this.m_build_state .eq. .true.) then 
+        ier = -1_i4
+        return 
+    end if 
+    if(abs(w0) .le. 1.0_sp) then 
+        ier = -2_i4 
+        return 
+    end if 
+    if(A .eq. 0.0_sp) then 
+        ier = -3_i4 
+        return 
+    end if 
+    if(nK .lt. 1_i4) then 
+        ier = -4_i4 
+        return 
+    end if 
+    if(nsamples .lt. 8_i4) then 
+        ier = -5_i4 
+        return 
+    end if 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif 
+    this.m_nsamples = nsamples 
+    this.m_nK       = nK 
+    this.m_w0       = w0 
+    this.m_ph       = ph 
+    this.m_n        = n 
+    this.m_A        = A 
+    this.m_P        = P 
+    PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_ALLOC(this.m_signal_samples, (this.m_nsamples))
+    this.m_build_state = .true. 
+    ier = 0
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+end subroutine construct
+
+end module mod_pm_bb_cmplx_sinc_signal_c4
