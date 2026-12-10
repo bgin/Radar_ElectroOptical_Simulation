@@ -84,8 +84,8 @@ module mod_pm_bb_cmplx_sinc_signal_c4
 
 !===========================================================================================================================================================================!
 
-#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_ALLOC(mem,size) if(allocated(mem)) deallocate(mem); allocate(mem size)
-#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_DEALLOC(mem)    if(allocated(mem)) deallocate(mem)
+!#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_ALLOC(mem,size) if(allocated(mem)) deallocate(mem); allocate(mem size)
+!#define PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_DEALLOC(mem)    if(allocated(mem)) deallocate(mem)
 
 #if !defined(PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE)
 #define PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE 0
@@ -112,6 +112,20 @@ print*, "[EXECUTION-TRACE: END]" ;\
 print*, "File:     ", __FILE__ ;\
 print*, "Procedure:", sub_name ;\
 print*, "LOC:      ", __LINE__ ;
+
+! Module-level error codes
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NONE            =  0_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALREADY_BUILT   = -1_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_W0      = -2_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ZERO_AMP        = -3_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_NK      = -4_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_LOW_SAMPLES     = -5_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_P       = -6_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_N       = -7_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALLOC_FAIL      = -8_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NOT_ALLOCATED   = -9_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_UNBUILT         = -10_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_DEFAULT_INIT    = -9999_i4 
 
 ! Helper derived type for holding random-distribution parameters
 type, public :: cmplx_sinc_signal_c4_pdf_params_t 
@@ -150,7 +164,7 @@ type, public :: pm_bb_cmplx_sinc_signal_c4_t
     real(kind=sp)    :: m_n   ! number of 2*PI cycles 
     real(kind=sp)    :: m_A   ! An amplitude 
     real(kind=sp)    :: m_P   ! A period 
-    logical(kind=i4) :: m_build_state ! build state indicator set by the construct and reset by destructor
+    logical(kind=i4) :: m_build_state = .false._i4  ! build state indicator set by the construct and reset by destructor
     complex(kind=sp), dimension(:), allocatable :: m_signal_samples 
 #if defined(__INTEL_COMPILER) || defined(__ICC)
        !dir$ attribute align : 64 :: m_signal_samples
@@ -158,6 +172,32 @@ type, public :: pm_bb_cmplx_sinc_signal_c4_t
 end type pm_bb_cmplx_sinc_signal_c4_t
 
 contains 
+
+pure integer(kind=i4) function validate_construct_args(is_built, nsamples, nK, w0, n, A, P) result(err)
+    use, intrinsic :: ieee_arithmetic, only : ieee_is_nan, ieee_is_finite
+    logical(kind=i4), intent(in) :: is_built
+    integer(kind=i4), intent(in) :: nsamples, nK
+    real(kind=sp),    intent(in) :: w0, n, A, P
+
+    if (is_built) then
+        err = PM_SINC_C4_ERR_ALREADY_BUILT
+    else if (.not. ieee_is_finite(w0) .or. abs(w0) <= 1.0_sp) then
+        err = PM_SINC_C4_ERR_INVALID_W0
+    else if (.not. ieee_is_finite(A) .or. A == 0.0_sp) then
+        err = PM_SINC_C4_ERR_ZERO_AMP
+    else if (nK < 1_i4) then
+        err = PM_SINC_C4_ERR_INVALID_NK
+    else if (nsamples < 8_i4) then
+        err = PM_SINC_C4_ERR_LOW_SAMPLES
+    else if (.not. ieee_is_finite(P) .or. P <= 0.0_sp) then
+        err = PM_SINC_C4_ERR_INVALID_P
+    else if (.not. ieee_is_finite(n) .or. n <= 0.0_sp) then
+        err = PM_SINC_C4_ERR_INVALID_N
+    else
+        err = PM_SINC_C4_ERR_NONE
+    end if
+end function validate_construct_args
+
 
 subroutine construct(this,nsamples,nK,w0,ph0, &
                      n,A,P,ier)
@@ -183,27 +223,11 @@ subroutine construct(this,nsamples,nK,w0,ph0, &
     real(kind=sp),                      intent(in),value :: A 
     real(kind=sp),                      intent(in),value :: P 
     integer(kind=i4),                   intent(inout)    :: ier 
-    ier = -9999
-    if(this.m_build_state .eq. .true.) then 
-        ier = -1_i4
-        return 
-    end if 
-    if(abs(w0) .le. 1.0_sp) then 
-        ier = -2_i4 
-        return 
-    end if 
-    if(A .eq. 0.0_sp) then 
-        ier = -3_i4 
-        return 
-    end if 
-    if(nK .lt. 1_i4) then 
-        ier = -4_i4 
-        return 
-    end if 
-    if(nsamples .lt. 8_i4) then 
-        ier = -5_i4 
-        return 
-    end if 
+    integer(kind=i4), automatic :: alloc_stat 
+    ier = PM_SINC_C4_ERR_DEFAULT_INIT
+    ier = validate_construct_args(this.m_build_state,nsamples,nK,w0,n,A,P)
+    if(ier /= PM_SINC_C4_ERR_NONE) return 
+
 #if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
        PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
 #endif 
@@ -214,9 +238,15 @@ subroutine construct(this,nsamples,nK,w0,ph0, &
     this.m_n        = n 
     this.m_A        = A 
     this.m_P        = P 
-    PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_ALLOC(this.m_signal_samples, (this.m_nsamples))
-    this.m_build_state = .true. 
-    ier = 0
+
+    if(allocated(this.m_signal_samples)) deallocate(this.m_signal_samples)
+    allocate(this.m_signal_samples(this.m_nsamples),stat=alloc_stat)
+    if(alloc_stat /= 0_i4) then 
+       ier = PM_SINC_C4_ERR_ALLOC_FAIL 
+       return 
+    end if 
+    this.m_build_state = .true._i4  
+    ier = PM_SINC_C4_ERR_NONE
 #if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
        PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
 #endif
@@ -239,19 +269,19 @@ subroutine destroy(this,to_clear_values,ier)
     type(pm_bb_cmplx_sinc_signal_c4_t),intent(inout)    :: this
     logical(kind=i4),                  intent(in)       :: to_clear_values 
     integer(kind=i4),                  intent(inout)    :: ier 
-    ier = -9999_i4
+    ier = PM_SINC_C4_ERR_DEFAULT_INIT
     if(this.m_build_state .eq. .false.) then 
-        ier = -1_i4
+        ier = PM_SINC_C4_ERR_UNBUILT
         return 
     end if
     if(allocated(this.m_signal_samples) .eq. .false. ) then 
-        ier = -2_i4
+        ier = PM_SINC_C4_ERR_NOT_ALLOCATED
         return 
     end if 
 #if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
        PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
 #endif
-    PM_BB_CMPLX_SINC_SIGNAL_C4_SAFE_DEALLOC(this.m_signal_samples)
+    if(allocated(this.m_signal_samples)) deallocate(this.m_signal_samples)
     if(to_clear_values .eq. .true.) then 
        this.m_nsamples = 0_i4 
        this.m_nK       = 0_i4 
@@ -261,8 +291,8 @@ subroutine destroy(this,to_clear_values,ier)
        this.m_A        = 0.0_sp 
        this.m_P        = 0.0_sp 
     end if 
-    this.m_build_state = .false.
-    ier = 0_i4
+    this.m_build_state = .false._i4
+    ier = PM_SINC_C4_ERR_NONE
 #if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
        PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
 #endif
