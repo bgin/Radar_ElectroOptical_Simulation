@@ -614,7 +614,24 @@ function sinc_sample(A,n,t,invT) result(sample)
 #endif 
 end function sinc_sample 
 
-
+function sinc_sample_noisy(A,n,t,invT,noise) result(sample)
+    implicit none 
+    real(kind=sp),     intent(in), value :: A 
+    real(kind=sp),     intent(in), value :: n 
+    real(kind=sp),     intent(in), value :: t 
+    real(kind=sp),     intent(in), value :: invT 
+    real(kind=sp),     intent(in), value :: noise 
+    real(kind=sp),  automatic :: sin_arg 
+    real(kind=sp)             :: sample, A_noisy 
+    real(kind=sp),  parameter :: C314159265358979323846264338328 = 3.14159265358979323846264338328_sp
+    sin_arg = n*C314159265358979323846264338328*t*invT 
+    A_noisy = A+noise 
+#if (PM_BB_CMPLX_SINC_SIGNAL_ZERO_DIV_CHECK) == 1
+    sample = A_noisy*(sinc_safe(sin_arg)/sin_arg) 
+#else 
+    sample = A_noisy*(sin(sin_arg)/sin_arg) 
+#endif 
+end function sinc_sample_noisy
 
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
