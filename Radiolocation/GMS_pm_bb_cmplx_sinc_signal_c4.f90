@@ -128,6 +128,7 @@ integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_UNBUILT           = -10_i
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_SELF_ASSIGNMENT   = -11_i4 
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_T_MISMATCH = -12_i4 
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_K_MISMATCH = -13_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_RV_ARG    = -14_i4
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_DEFAULT_INIT      = -9999_i4 
 
 ! Helper derived type for holding random-distribution parameters
@@ -716,6 +717,191 @@ subroutine generate_with_user_data(this,user_symbols,n_T,n_K,ier)
      PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
 #endif
 end subroutine generate_with_user_data
+
+subroutine generate_with_user_data_noisy(this,rand_distr_params,user_symbols,n_T,n_K,which_distro,ier)
+     use rand_scalar_distributions
+     implicit none   
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       interface 
+              function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                  use iso_c_binding, only : c_long_long 
+                  integer(c_long_long) :: rdtsc_wrap 
+              end function rdtsc_wrap 
+       end interface
+#endif                         
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       character(*), parameter :: sub_name = "generate_with_user_data_noisy"
+#endif 
+    type(pm_bb_cmplx_sinc_signal_c4_t),     intent(inout) :: this
+    type(cmplx_sinc_signal_c4_pdf_params_t),intent(in)    :: rand_distr_params 
+    real(kind=sp), dimension(:,:), allocatable, intent(in) :: user_symbols 
+    integer(kind=i4),                  intent(in), value :: n_T 
+    integer(kind=i4),                  intent(in), value :: n_K 
+    character(len=*),                  intent(in), value :: which_distro
+    integer(kind=i4),                  intent(inout)     :: ier 
+    ! Locals 
+    complex(kind=sp), automatic :: sum, sample 
+    real(kind=sp),    automatic :: T, invTc
+    real(kind=sp),    automatic :: invT, t_i 
+    real(kind=sp),    automatic :: carrier_arg, cos_carrier, sin_carrier 
+    real(kind=sp),    automatic :: k_j, arg, sym, rv  
+    real(kind=sp),    automatic :: pm, Ibb, Qbb, Irf, Qrf  
+    integer(kind=i4), automatic :: i, j 
+    real(kind=sp),    parameter :: C6283185307179586476925286766559 = 6.283185307179586476925286766559_sp
+    ier = PM_SINC_C4_ERR_DEFAULT_INIT
+    if(this.m_build_state .eq. .false.) then
+        ier = PM_SINC_C4_ERR_UNBUILT
+        return 
+    end if
+    if(allocated(this.m_signal_samples) .eq. .false.) then 
+        ier = PM_SINC_C4_ERR_NOT_ALLOCATED
+        return 
+    end if 
+    if(this.m_nsamples /= n_T) then 
+       ier = PM_SINC_C4_ERR_PERIOD_T_MISMATCH
+       return 
+    end if 
+    if(this.m_nK /= n_K) then 
+       ier = PM_SINC_C4_ERR_PERIOD_K_MISMATCH
+       return 
+    end if 
+    if(allocated(user_symbols) .eq. .false.) then 
+       ier = PM_SINC_C4_ERR_NOT_ALLOCATED
+       return 
+    end if 
+    T     = real(this.m_nsamples,kind=i4)
+    invTc = 1.0_sp/T 
+    invT  = this.m_P/T
+    if(which_distro .eq. "random_normal_clamped") then 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+        do i=1_i4,n_T 
+            t_i = real(i,kind=sp)
+            carrier_arg = this.m_ph0+(C6283185307179586476925286766559* &
+                                this.m_w0*t_i*invTc)
+            cos_carrier = cos(carrier_arg)
+            sin_carrier = sin(carrier_arg)
+            sum = (0.0_sp,0.0_sp)
+            do j=1,n_K 
+               k_j = real(j,kind=sp)
+               arg = t_i-k_j*T 
+               sym = user_symbols(j,i)
+               rv  = random_normal_clamped()
+               pm  = sinc_sample_noisy(this.m_A,this.m_n,arg,invT,rv)*sym 
+               Ibb = cos(pm)
+               Qbb = sin(pm)
+               Irf   = Ibb*cos_carrier-Qbb*sin_carrier 
+               Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+               sample = cmplx(Irf,-Qrf,kind=sp)
+               sum = sum+sample
+            end do 
+            this.m_signal_samples(i) = sum 
+        end do 
+        ier = PM_SINC_C4_ERR_NONE
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+        return 
+    else if(which_distro .eq. "random_exponential_clamped") then 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+        do i=1_i4,n_T 
+            t_i = real(i,kind=sp)
+            carrier_arg = this.m_ph0+(C6283185307179586476925286766559* &
+                                this.m_w0*t_i*invTc)
+            cos_carrier = cos(carrier_arg)
+            sin_carrier = sin(carrier_arg)
+            sum = (0.0_sp,0.0_sp)
+            do j=1,n_K 
+                k_j = real(j,kind=sp)
+                arg = t_i-k_j*T 
+                sym = user_symbols(j,i)
+                rv  = random_exponential_clamped()
+                pm  = sinc_sample_noisy(this.m_A,this.m_n,arg,invT,rv)*sym 
+                Ibb = cos(pm)
+                Qbb = sin(pm)
+                Irf   = Ibb*cos_carrier-Qbb*sin_carrier 
+                Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+                sample = cmplx(Irf,-Qrf,kind=sp)
+                sum = sum+sample
+            end do 
+            this.m_signal_samples(i) = sum 
+        end do 
+        ier = PM_SINC_C4_ERR_NONE
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+        return 
+    else if(which_distro .eq. "random_weibull_clamped") then 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+        do i=1_i4,n_T 
+            t_i = real(i,kind=sp)
+            carrier_arg = this.m_ph0+(C6283185307179586476925286766559* &
+                                this.m_w0*t_i*invTc)
+            cos_carrier = cos(carrier_arg)
+            sin_carrier = sin(carrier_arg)
+            sum = (0.0_sp,0.0_sp)
+            do j=1,n_K 
+                k_j = real(j,kind=sp)
+                arg = t_i-k_j*T 
+                sym = user_symbols(j,i)
+                rv  = random_weibull_clamped(rand_distr_params.random_weibull_a_r)
+                pm  = sinc_sample_noisy(this.m_A,this.m_n,arg,invT,rv)*sym 
+                Ibb = cos(pm)
+                Qbb = sin(pm)
+                Irf   = Ibb*cos_carrier-Qbb*sin_carrier 
+                Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+                sample = cmplx(Irf,-Qrf,kind=sp)
+                sum = sum+sample
+            end do 
+            this.m_signal_samples(i) = sum 
+        end do 
+        ier = PM_SINC_C4_ERR_NONE
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+        return 
+    else if(which_distro .eq. "random_beta_clamped") then 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+        do i=1_i4,n_T 
+            t_i = real(i,kind=sp)
+            carrier_arg = this.m_ph0+(C6283185307179586476925286766559* &
+                                this.m_w0*t_i*invTc)
+            cos_carrier = cos(carrier_arg)
+            sin_carrier = sin(carrier_arg)
+            sum = (0.0_sp,0.0_sp)
+            do j=1,n_K 
+                k_j = real(j,kind=sp)
+                arg = t_i-k_j*T 
+                sym = user_symbols(j,i)
+                rv  = random_beta_clamped(rand_distr_params.random_beta_aa_r, &
+                                     rand_distr_params.random_beta_bb_r,      &
+                                     rand_distr_params.random_beta_first)
+                pm  = sinc_sample_noisy(this.m_A,this.m_n,arg,invT,rv)*sym 
+                Ibb = cos(pm)
+                Qbb = sin(pm)
+                Irf   = Ibb*cos_carrier-Qbb*sin_carrier 
+                Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+                sample = cmplx(Irf,-Qrf,kind=sp)
+                sum = sum+sample
+            end do 
+            this.m_signal_samples(i) = sum 
+        end do 
+        ier = PM_SINC_C4_ERR_NONE
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+        return 
+    end if  
+    ier = PM_SINC_C4_ERR_INVALID_RV_ARG
+    return 
+end subroutine generate_with_user_data_noisy
 
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
