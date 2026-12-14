@@ -114,19 +114,21 @@ print*, "Procedure:", sub_name ;\
 print*, "LOC:      ", __LINE__ ;
 
 ! Module-level error codes
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NONE            =  0_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALREADY_BUILT   = -1_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_W0      = -2_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ZERO_AMP        = -3_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_NK      = -4_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_LOW_SAMPLES     = -5_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_P       = -6_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_N       = -7_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALLOC_FAIL      = -8_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NOT_ALLOCATED   = -9_i4
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_UNBUILT         = -10_i4 
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_SELF_ASSIGNMENT = -11_i4 
-integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_DEFAULT_INIT    = -9999_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NONE              =  0_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALREADY_BUILT     = -1_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_W0        = -2_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ZERO_AMP          = -3_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_NK        = -4_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_LOW_SAMPLES       = -5_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_P         = -6_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_N         = -7_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_ALLOC_FAIL        = -8_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_NOT_ALLOCATED     = -9_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_UNBUILT           = -10_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_SELF_ASSIGNMENT   = -11_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_T_MISMATCH = -12_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_K_MISMATCH = -13_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_DEFAULT_INIT      = -9999_i4 
 
 ! Helper derived type for holding random-distribution parameters
 type, public :: cmplx_sinc_signal_c4_pdf_params_t 
@@ -632,6 +634,88 @@ function sinc_sample_noisy(A,n,t,invT,noise) result(sample)
     sample = A_noisy*(sin(sin_arg)/sin_arg) 
 #endif 
 end function sinc_sample_noisy
+
+subroutine generate_with_user_data(this,user_symbols,n_T,n_K,ier)
+    implicit none   
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       interface 
+              function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                  use iso_c_binding, only : c_long_long 
+                  integer(c_long_long) :: rdtsc_wrap 
+              end function rdtsc_wrap 
+       end interface
+#endif                         
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       character(*), parameter :: sub_name = "generate_with_user_data"
+#endif 
+    type(pm_bb_cmplx_sinc_signal_c4_t), intent(inout)     :: this
+    real(kind=sp), dimension(:,:), allocatable, intent(in):: user_symbols 
+    integer(kind=i4),                  intent(in), value :: n_T ! size of user_symbols
+    integer(kind=i4),                  intent(in), value :: n_K ! size of user_symbols
+    integer(kind=i4),                  intent(inout)     :: ier 
+    ! Locals 
+    complex(kind=sp), automatic :: sum, sample 
+    real(kind=sp),    automatic :: T, invTc
+    real(kind=sp),    automatic :: invT, t_i 
+    real(kind=sp),    automatic :: carrier_arg,cos_carrier, sin_carrier 
+    real(kind=sp),    automatic :: k_j, arg,sym  
+    real(kind=sp),    automatic :: pm, Irf, Qrf,Ibb,Qbb 
+    integer(kind=i4), automatic :: i,j 
+    real(kind=sp),    parameter :: C141421356237309504880168872421  = 1.41421356237309504880168872421_sp 
+    real(kind=sp),    parameter :: C6283185307179586476925286766559 = 6.283185307179586476925286766559_sp
+    ier = PM_SINC_C4_ERR_DEFAULT_INIT
+    if(this.m_build_state .eq. .false.) then
+        ier = PM_SINC_C4_ERR_UNBUILT
+        return 
+    end if
+    if(allocated(this.m_signal_samples) .eq. .false.) then 
+        ier = PM_SINC_C4_ERR_NOT_ALLOCATED
+        return 
+    end if 
+    if(this.m_nsamples /= n_T) then 
+       ier = PM_SINC_C4_ERR_PERIOD_T_MISMATCH
+       return 
+    end if 
+    if(this.m_nK /= n_K) then 
+       ier = PM_SINC_C4_ERR_PERIOD_K_MISMATCH
+       return 
+    end if 
+    if(allocated(user_symbols) .eq. .false.) then 
+       ier = PM_SINC_C4_ERR_NOT_ALLOCATED
+       return 
+    end if 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+    T     = real(this.m_nsamples,kind=i4)
+    invTc = 1.0_sp/T 
+    invT  = this.m_P/T 
+    do i=1_i4,n_T 
+        t_i = real(i,kind=sp)
+        carrier_arg = this.m_ph0+(C6283185307179586476925286766559* &
+                                this.m_w0*t_i*invTc)
+        cos_carrier = cos(carrier_arg)
+        sin_carrier = sin(carrier_arg)
+        sum = (0.0_sp,0.0_sp)
+        do j=1,n_K 
+           k_j = real(j,kind=sp)
+           arg = t_i-k_j*T 
+           sym = user_symbols(j,i)
+           pm  = sinc_sample(this.m_A,this.m_n,arg,invT)*sym 
+           Ibb = cos(pm)
+           Qbb = sin(pm)
+           Irf   = Ibb*cos_carrier-Qbb*sin_carrier 
+           Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+           sample = cmplx(Irf,-Qrf,kind=sp)
+           sum = sum+sample
+        end do 
+        this.m_signal_samples(i) = sum 
+    end do 
+    ier = PM_SINC_C4_ERR_NONE
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+end subroutine generate_with_user_data
 
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
