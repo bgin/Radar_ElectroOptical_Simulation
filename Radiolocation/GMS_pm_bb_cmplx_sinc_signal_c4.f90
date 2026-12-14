@@ -585,5 +585,36 @@ subroutine show(this,ier)
     end subroutine check_allocation_stats_complex1D
 end subroutine show
 
+elemental function sinc_safe(x) result(sinc_val)
+    implicit none 
+    real(kind=sp), intent(in), value :: x 
+    real(kind=sp)            :: sinc_val 
+    real(kind=sp), parameter :: eps_sqrt = 3.45266977E-04_sp 
+    if(abs(x) < eps_sqrt) then 
+       sinc_val = 1.0_sp-(x*x)*0.166666672_sp
+    else 
+       sinc_val = sin(x)/x
+    end if 
+end function sinc_safe 
+
+function sinc_sample(A,n,t,invT) result(sample)
+    implicit none 
+    real(kind=sp),     intent(in), value :: A 
+    real(kind=sp),     intent(in), value :: n 
+    real(kind=sp),     intent(in), value :: t 
+    real(kind=sp),     intent(in), value :: invT 
+    real(kind=sp),  automatic :: sin_arg 
+    real(kind=sp)             :: sample 
+    real(kind=sp),  parameter :: C314159265358979323846264338328 = 3.14159265358979323846264338328_sp
+    sin_arg = n*C314159265358979323846264338328*t*invT 
+#if (PM_BB_CMPLX_SINC_SIGNAL_ZERO_DIV_CHECK) == 1
+    sample = A*(sinc_safe(sin_arg)/sin_arg) 
+#else 
+    sample = A*(sin(sin_arg)/sin_arg) 
+#endif 
+end function sinc_sample 
+
+
+
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
