@@ -129,6 +129,10 @@ integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_SELF_ASSIGNMENT   = -11_i
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_T_MISMATCH = -12_i4 
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_PERIOD_K_MISMATCH = -13_i4
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_RV_ARG    = -14_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_T         = -15_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_INVALID_K         = -16_i4
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_USYM_DIM1_MISMATCH= -17_i4 
+integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_USYM_DIM2_MISMATCH= -18_i4
 integer(kind=i4), parameter, private :: PM_SINC_C4_ERR_DEFAULT_INIT      = -9999_i4 
 
 ! Helper derived type for holding random-distribution parameters
@@ -902,6 +906,100 @@ subroutine generate_with_user_data_noisy(this,rand_distr_params,user_symbols,n_T
     ier = PM_SINC_C4_ERR_INVALID_RV_ARG
     return 
 end subroutine generate_with_user_data_noisy
+
+subroutine generate_with_user_data_simd(this,user_symbols,n_T,n_K,ier)
+    use omp_lib 
+    implicit none   
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       interface 
+              function rdtsc_wrap() bind(C,name="rdtsc_wrap")
+                  use iso_c_binding, only : c_long_long 
+                  integer(c_long_long) :: rdtsc_wrap 
+              end function rdtsc_wrap 
+       end interface
+#endif                         
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+       character(*), parameter :: sub_name = "generate_with_user_data_simd"
+#endif 
+    type(pm_bb_cmplx_sinc_signal_c4_t), intent(inout)     :: this
+    real(kind=sp), dimension(:,:),allocatable, intent(in) :: user_symbols 
+    integer(kind=i4),                  intent(in), value :: n_T 
+    integer(kind=i4),                  intent(in), value :: n_K 
+    integer(kind=i4),                  intent(inout)     :: ier 
+    ! Locals 
+    complex(kind=sp), automatic :: sum, sample 
+    real(kind=sp),    automatic :: T, invTc
+    real(kind=sp),    automatic :: invT, t_i 
+    real(kind=sp),    automatic :: carrier_arg, cos_carrier, sin_carrier 
+    real(kind=sp),    automatic :: k_j, arg, sym  
+    real(kind=sp),    automatic :: pm, Ibb, Qbb, Irf, Qrf  
+    integer(kind=i4), automatic :: ii, jj
+    real(kind=sp),    parameter :: C6283185307179586476925286766559 = 6.283185307179586476925286766559_sp
+
+    ier = PM_SINC_C4_ERR_DEFAULT_INIT
+    if(this.m_build_state .eq. .false.) then 
+       ier = PM_SINC_C4_ERR_UNBUILT
+       return 
+    end if 
+    if(allocated(this.m_signal_samples) .eq. .false.) then 
+       ier = PM_SINC_C4_ERR_NOT_ALLOCATED
+       return 
+    end if 
+    if(this.m_nsamples /= n_T) then 
+       ier = PM_SINC_C4_ERR_PERIOD_T_MISMATCH
+       return 
+    end if 
+    if(this.m_nK /= n_K) then 
+       ier = PM_SINC_C4_ERR_PERIOD_K_MISMATCH
+    end if 
+    if(n_T <= 0_i4) then 
+       ier = PM_SINC_C4_ERR_INVALID_T
+       return 
+    end if 
+    if(n_K <= 0_i4) then 
+       ier = PM_SINC_C4_ERR_INVALID_K
+    end if 
+    if(size(user_symbols, 1) < n_K) then 
+       ier = PM_SINC_C4_ERR_USYM_DIM1_MISMATCH
+       return 
+    end if 
+    if(size(user_symbols,2) < n_T) then 
+       ier = PM_SINC_C4_ERR_USYM_DIM2_MISMATCH
+       return 
+    end if 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_START
+#endif
+    T     = real(this.m_nsamples, kind=sp)
+    invTc = 1.0_sp/T 
+    invT  = this.m_P/T 
+    do ii = 0_i4, n_T - 1_i4 
+        t_i = real(ii, kind=sp)
+        carrier_arg = this.m_ph0 + (C6283185307179586476925286766559 * &
+                                   this.m_w0 * t_i * invTc)
+        cos_carrier = cos(carrier_arg)
+        sin_carrier = sin(carrier_arg)
+        sum = (0.0_sp, 0.0_sp)
+!$omp simd linear(jj:1)  reduction(+:sum) 
+        do jj = 0_i4, n_K - 1_i4 
+           k_j = real(jj, kind=sp)
+           arg = t_i - k_j*T 
+           sym = user_symbols(jj + 1_i4, ii + 1_i4)
+           pm  = sinc_sample(this.m_A, this.m_n, arg, invT) * sym 
+           Ibb = cos(pm)
+           Qbb = sin(pm)
+           Irf   = Ibb*cos_carrier-Qbb*sin_carrier  
+           Qrf   = Qbb*cos_carrier+Ibb*sin_carrier  
+           sample = cmplx(Irf,-Qrf,kind=sp)
+           sum = sum + sample
+        end do 
+        this.m_signal_samples(ii + 1_i4) = sum 
+    end do 
+    ier = 0_i4 
+#if (PM_BB_CMPLX_SINC_SIGNAL_C4_EXEC_TRACE) == 1
+     PM_BB_CMPLX_SINC_SIGNAL_C4_TRACE_END 
+#endif
+end subroutine generate_with_user_data_simd 
 
 
 end module mod_pm_bb_cmplx_sinc_signal_c4
